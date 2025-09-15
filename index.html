@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Radar Map</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #1a1a2e;
+            color: #f0f0f0;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 20px;
+            background: linear-gradient(to right, #162747, #1a1a2e);
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #4cc9f0;
+            text-shadow: 0 0 10px rgba(76, 201, 240, 0.5);
+        }
+        
+        .subtitle {
+            font-size: 1rem;
+            color: #a0a0a0;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .search-box {
+            display: flex;
+            margin: 20px 0;
+            max-width: 600px;
+            margin: 20px auto;
+        }
+        
+        .search-box input {
+            flex: 1;
+            padding: 12px 15px;
+            border: none;
+            border-radius: 5px 0 0 5px;
+            font-size: 16px;
+            background-color: #2d3748;
+            color: white;
+        }
+        
+        .search-box button {
+            padding: 12px 20px;
+            background-color: #4361ee;
+            color: white;
+            border: none;
+            border-radius: 0 5px 5px 0;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .search-box button:hover {
+            background-color: #3a56d4;
+        }
+        
+        .map-container {
+            height: 500px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .info-panel {
+            background-color: #162747;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .info-panel h2 {
+            color: #4cc9f0;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        
+        .info-item {
+            background-color: #1a1a2e;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        
+        .info-item h3 {
+            color: #f72585;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+        
+        .info-item p {
+            font-size: 1.2rem;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #4cc9f0;
+        }
+        
+        .attribution {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #a0a0a0;
+        }
+        
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .map-container {
+                height: 400px;
+            }
+            
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Weather Radar Map</h1>
+            <p class="subtitle">View real-time weather radar data and current conditions. Search for any location to see precipitation patterns and weather information.</p>
+        </header>
+        
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="Search for a city or location...">
+            <button id="search-btn">Search</button>
+        </div>
+        
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+        
+        <div class="info-panel">
+            <h2>Current Weather Information</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <h3>Temperature</h3>
+                    <p id="temperature">--</p>
+                </div>
+                <div class="info-item">
+                    <h3>Conditions</h3>
+                    <p id="conditions">--</p>
+                </div>
+                <div class="info-item">
+                    <h3>Humidity</h3>
+                    <p id="humidity">--</p>
+                </div>
+                <div class="info-item">
+                    <h3>Wind Speed</h3>
+                    <p id="wind">--</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="attribution">
+            <p>Weather data from OpenWeatherMap | Map data © OpenStreetMap contributors</p>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Initialize the map
+        const map = L.map('map').setView([39.8283, -98.5795], 4); // Center on USA
+        
+        // Add base map layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // Add radar overlay (Note: OpenWeatherMap requires API key for radar tiles)
+        // This is a placeholder - in a real implementation, you'd need to sign up for an API key
+        const radarLayer = L.tileLayer('https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid={apiKey}', {
+            attribution: 'Weather data © OpenWeatherMap',
+            opacity: 0.7
+        });
+        
+        // Add the radar layer to the map
+        radarLayer.addTo(map);
+        
+        // Add layer control
+        const baseMaps = {
+            "OpenStreetMap": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            })
+        };
+        
+        const overlayMaps = {
+            "Radar": radarLayer
+        };
+        
+        L.control.layers(baseMaps, overlayMaps).addTo(map);
+        
+        // Add location marker
+        const marker = L.marker([39.8283, -98.5795]).addTo(map);
+        
+        // Search functionality
+        document.getElementById('search-btn').addEventListener('click', function() {
+            const query = document.getElementById('search-input').value;
+            if (query) {
+                searchLocation(query);
+            }
+        });
+        
+        // Simulated weather data (in a real app, you would fetch from an API)
+        function updateWeatherInfo(location) {
+            // This is mock data - in a real implementation, you would fetch from OpenWeatherMap API
+            document.getElementById('temperature').textContent = '72°F (22°C)';
+            document.getElementById('conditions').textContent = 'Partly Cloudy';
+            document.getElementById('humidity').textContent = '65%';
+            document.getElementById('wind').textContent = '8 mph (13 km/h)';
+        }
+        
+        // Simulated search function (in a real app, you would use a geocoding service)
+        function searchLocation(query) {
+            // Show loading state
+            document.getElementById('temperature').textContent = 'Loading...';
+            document.getElementById('conditions').textContent = 'Loading...';
+            document.getElementById('humidity').textContent = 'Loading...';
+            document.getElementById('wind').textContent = 'Loading...';
+            
+            // Simulate API call delay
+            setTimeout(() => {
+                // Mock coordinates for major cities
+                const locations = {
+                    'new york': [40.7128, -74.0060],
+                    'los angeles': [34.0522, -118.2437],
+                    'chicago': [41.8781, -87.6298],
+                    'miami': [25.7617, -80.1918],
+                    'seattle': [47.6062, -122.3321],
+                    'denver': [39.7392, -104.9903],
+                    'dallas': [32.7767, -96.7970],
+                    'boston': [42.3601, -71.0589]
+                };
+                
+                const normalizedQuery = query.toLowerCase();
+                let coords = null;
+                
+                if (locations[normalizedQuery]) {
+                    coords = locations[normalizedQuery];
+                } else {
+                    // Default to New York if not found
+                    coords = [40.7128, -74.0060];
+                }
+                
+                // Update map view
+                map.setView(coords, 10);
+                
+                // Update marker position
+                marker.setLatLng(coords);
+                
+                // Update weather information
+                updateWeatherInfo(query);
+            }, 800);
+        }
+        
+        // Add click event to map to update location
+        map.on('click', function(e) {
+            marker.setLatLng(e.latlng);
+            updateWeatherInfo("Selected Location");
+        });
+        
+        // Initialize with default data
+        updateWeatherInfo("Default Location");
+    </script>
+</body>
+</html>
